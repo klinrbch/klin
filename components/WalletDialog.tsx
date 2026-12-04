@@ -7,8 +7,8 @@ export const useWalletDialog = () => useContext(Ctx);
 
 const NAMES: Record<string, string> = { injected: "Browser wallet", coinbaseWalletSDK: "Coinbase Wallet" };
 const HINTS: Record<string, string> = {
-  injected: "MetaMask, Rabby, Coinbase Wallet or any wallet built into your browser",
-  coinbaseWalletSDK: "Works on phones too: scan a QR code, or create a wallet with a passkey",
+  injected: "MetaMask, Rabby, Robinhood Wallet or any wallet built into your browser",
+  coinbaseWalletSDK: "Scan a QR code with the Coinbase Wallet app on your phone",
 };
 
 export function WalletDialogProvider({ children }: { children: React.ReactNode }) {

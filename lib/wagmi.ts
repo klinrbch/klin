@@ -1,12 +1,12 @@
 import { createConfig, http } from "wagmi";
-import { base, baseSepolia } from "wagmi/chains";
 import { injected } from "wagmi/connectors/injected";
 import { coinbaseWallet } from "wagmi/connectors/coinbaseWallet";
+import { robinhoodChain } from "./chains";
 
 export const wagmiConfig = createConfig({
-  chains: [baseSepolia, base],
-  connectors: [injected(), coinbaseWallet({ appName: "KLIN", preference: { options: "all" } })],
-  transports: { [baseSepolia.id]: http(), [base.id]: http() },
+  chains: [robinhoodChain],
+  connectors: [injected(), coinbaseWallet({ appName: "KLIN", preference: { options: "eoaOnly" } })],
+  transports: { [robinhoodChain.id]: http() },
   ssr: true,
 });
 
