@@ -1,0 +1,137 @@
+"use client";
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { gpuById, providerById } from "@/lib/data";
+import { hoursLabel, parseJob, planJob, taskLabel, type Plan } from "@/lib/planner";
+import { rate, usd } from "@/lib/cost";
+
+const EXAMPLES = [
+  "Fine-tune Llama 3 8B on 50k samples, done by Friday, under $150",
+  "LoRA a 70B model on 10k examples within 2 days",
+  "Serve a 32B chat model in 4-bit for 30 days under $800",
+  "Pre-train a 1B model from scratch within 5 days",
+];
+
+function PlanCard({ label, plan, pick, note }: { label: string; plan?: Plan; pick?: boolean; note: string }) {
+  if (!plan) return null;
+  const p = providerById(plan.offer.providerId);
+  const g = gpuById(plan.offer.gpuId);
+  const gpuTotal = plan.offer.gpuCount * plan.nodes;
+  return (
+    <article className={`plan${pick ? " pick" : ""}`}>
+      <h3>
+        {label}
+        {pick && <span className="tag good">Recommended</span>}
+      </h3>
+      <p className="small muted">{note}</p>
+      <div className="total">{usd(plan.cost.total)}</div>
+      <dl>
+        <dt>Hardware</dt><dd>{gpuTotal}x {g.name}</dd>
+        <dt>Provider</dt><dd>{p.name}, {plan.offer.region}</dd>
+        <dt>Run time</dt><dd>{hoursLabel(plan.hours)}</dd>
+        <dt>Rate</dt><dd>{rate(plan.offer.pricePerGpuHour)}/GPU-hr</dd>
+        <dt>Interrupted runs</dt><dd>{(p.interruptionRate * 100).toFixed(1)}%</dd>
+      </dl>
+      {!plan.fitsBudget && <span className="tag bad">Over your budget</span>}
+      <div className="links">
+        <Link className="btn" href={`/checkout?offer=${plan.offer.id}&nodes=${plan.nodes}&hours=${Math.ceil(plan.hours)}`}>Rent this plan</Link>
+        <a className="small" href={p.url} target="_blank" rel="noreferrer">or open {p.name}</a>
+      </div>
+    </article>
+  );
+}
+
+export function Composer({ initial, full = false }: { initial?: string; full?: boolean }) {
+  const [text, setText] = useState(initial || EXAMPLES[0]);
+  // Deadlines like "by Friday" depend on the visitor's clock and time zone, so plans are worked out in the browser.
+  const [now, setNow] = useState<Date | null>(null);
+  useEffect(() => setNow(new Date()), []);
+  const spec = useMemo(() => parseJob(text, now ?? new Date(0)), [text, now]);
+  const result = useMemo(() => planJob(spec), [spec]);
+  const nothing = !result.cheapest;
+
+  return (
+    <div>
+      <div className="composer">
+        <label htmlFor="job">Describe the job you need to run</label>
+        <textarea id="job" value={text} onChange={(e) => setText(e.target.value)} rows={2} spellCheck={false} />
+        <div className="chips" aria-label="Examples">
+          {EXAMPLES.map((e) => (
+            <button key={e} type="button" className="chip" onClick={() => setText(e)}>
+              {e}
+            </button>
+          ))}
+        </div>
+        {now && <div className="spec" aria-live="polite">
+          <span>KLIN read this as <b>{taskLabel[spec.task]}</b></span>
+          <span>Model <b>{spec.paramsB}B</b>{spec.quantBits !== 16 && <> in <b>{spec.quantBits}-bit</b></>}</span>
+          <span>Needs <b>{Math.ceil(result.memoryNeedGb)} GB</b> of GPU memory</span>
+          {spec.task === "inference" ? <span>Serving for <b>{hoursLabel(spec.serveHours)}</b></span> : <span>Deadline <b>{hoursLabel(spec.deadlineHours)}</b> from now</span>}
+          <span>Budget <b>{spec.budget != null ? usd(spec.budget) : "none set"}</b></span>
+        </div>}
+      </div>
+
+      {!now ? (
+        <p className="muted" style={{ marginTop: 24 }}>Pricing your job…</p>
+      ) : nothing ? (
+        <p className="notice" style={{ marginTop: 24 }}>
+          No offer can finish this job in {hoursLabel(spec.deadlineHours)}. Give it more time, or post it as an open call so suppliers can bid on it.
+        </p>
+      ) : (
+        <>
+          <div className="plans">
+            <PlanCard label="Cheapest" plan={result.cheapest} note="Lowest total cost that meets your deadline." />
+            <PlanCard label="Balanced" plan={result.balanced} pick note="Best mix of cost, speed and provider reliability." />
+            <PlanCard label={result.secondLabel} plan={result.fastest} note={result.secondLabel === "Fastest" ? "Finishes soonest, whatever the cost." : "Host with the fewest interrupted runs."} />
+          </div>
+          <p className="small muted" style={{ marginTop: 14 }}>
+            Checked {result.considered} offers, {result.withinLimits} fit your deadline and budget. Totals include {Math.round(result.storageGb)} GB of storage and {Math.round(result.egressGb)} GB of download.
+            {!full && <> <Link href={`/compose?q=${encodeURIComponent(text)}`}>See every option and the assumptions</Link>.</>}
+          </p>
+        </>
+      )}
+
+      {full && now && (
+        <div className="stack" style={{ marginTop: 40 }}>
+          {spec.notes.length > 0 && (
+            <div className="notice">
+              <b>Assumptions KLIN made</b>
+              <ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>
+                {spec.notes.map((n) => <li key={n}>{n}</li>)}
+              </ul>
+            </div>
+          )}
+          <h2>Every option that fits in memory</h2>
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Provider</th><th>Hardware</th><th>Region</th><th className="num">Run time</th><th className="num">GPU cost</th><th className="num">Storage and download</th><th className="num">Total</th><th>Fits</th>
+                </tr>
+              </thead>
+              <tbody>
+                {result.all.map((p) => (
+                  <tr key={p.offer.id}>
+                    <td>{providerById(p.offer.providerId).name}</td>
+                    <td>{p.offer.gpuCount * p.nodes}x {gpuById(p.offer.gpuId).name}</td>
+                    <td>{p.offer.region}</td>
+                    <td className="num">{hoursLabel(p.hours)}</td>
+                    <td className="num">{usd(p.cost.compute)}</td>
+                    <td className="num">{usd(p.cost.storage + p.cost.egress)}</td>
+                    <td className="num"><b>{usd(p.cost.total)}</b></td>
+                    <td>
+                      {p.fitsDeadline && p.fitsBudget ? <span className="tag good">Yes</span> : !p.fitsDeadline ? <span className="tag bad">Too slow</span> : <span className="tag bad">Over budget</span>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="small muted">
+            How the math works: run time comes from the model size, tokens processed and each GPU&apos;s speed at {Math.round(38)}% utilization. Cost is GPU-hours times the hourly rate, plus storage prorated over a 730-hour month, plus download fees. Prices are sample data in this staging build.
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
