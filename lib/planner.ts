@@ -33,18 +33,18 @@ export function parseJob(text: string, now = new Date()): JobSpec {
   const t = text.toLowerCase();
   const notes: string[] = [];
 
-  let task: Task = "finetune";
+  let task: Task = "inference";
   if (/\b(q?lora|adapter)\b/.test(t)) task = "lora";
   else if (/pre-?train|from scratch/.test(t)) task = "pretrain";
-  else if (/\b(serve|serving|inference|host|deploy|chat endpoint|api for)\b/.test(t)) task = "inference";
-  else if (/fine-?tun|train/.test(t)) task = "finetune";
-  else notes.push("No task named, so I planned a full fine-tune.");
+  else if (/fine-?tun|\btrain(ing)?\b/.test(t)) task = "finetune";
+  else if (/\b(serve|serving|inference|host|hosting|deploy|run|running|chat|chatbot|bot|assistant|api|endpoint|website|app|generate|generation)\b/.test(t)) task = "inference";
+  else notes.push("I couldn't tell what kind of job this is, so I priced serving a model. Say \"fine-tune\", \"LoRA\" or \"serve\" to change it.");
 
   const pm = t.match(/(\d+(?:\.\d+)?)\s*b\b(?!\s*tokens)/);
   let paramsB = pm ? parseFloat(pm[1]) : NaN;
   if (!pm) {
-    paramsB = 8;
-    notes.push("No model size given, so I assumed 8B parameters.");
+    paramsB = /\b(image|images|diffusion|sdxl|flux|photo|picture)\b/.test(t) ? 3 : 8;
+    notes.push(`No model size given, so I assumed ${paramsB}B parameters. Add one like "70B" to change it.`);
   }
 
   let quantBits: 16 | 8 | 4 = 16;
@@ -68,17 +68,17 @@ export function parseJob(text: string, now = new Date()): JobSpec {
   }
 
   let serveHours = 24;
-  const fm = t.match(/for\s+(\d+)\s*(hours?|days?|weeks?|months?)/);
+  const fm = t.match(/for\s+(a|an|one|\d+)\s*(hours?|days?|weeks?|months?)/);
   if (fm) {
-    const n = parseInt(fm[1]);
+    const n = /^\d/.test(fm[1]) ? parseInt(fm[1]) : 1;
     serveHours = n * ({ h: 1, d: 24, w: 168, m: 730 }[fm[2][0] as "h" | "d" | "w" | "m"]);
   } else if (task === "inference") notes.push("No serving period given, so I priced 24 hours.");
 
   let deadlineHours = task === "inference" ? serveHours : 72;
-  const within = t.match(/(?:in|within)\s+(\d+)\s*(hours?|days?|weeks?)/);
+  const within = t.match(/(?:in|within)\s+(a|an|one|\d+)\s*(hours?|days?|weeks?)/);
   const byDay = t.match(/by\s+(tomorrow|tonight|monday|tuesday|wednesday|thursday|friday|saturday|sunday)/);
   if (within) {
-    const n = parseInt(within[1]);
+    const n = /^\d/.test(within[1]) ? parseInt(within[1]) : 1;
     deadlineHours = n * ({ h: 1, d: 24, w: 168 }[within[2][0] as "h" | "d" | "w"]);
   } else if (byDay) {
     const target = new Date(now);

@@ -68,6 +68,9 @@ export function Composer({ initial, full = false }: { initial?: string; full?: b
           {spec.task === "inference" ? <span>Serving for <b>{hoursLabel(spec.serveHours)}</b></span> : <span>Deadline <b>{hoursLabel(spec.deadlineHours)}</b> from now</span>}
           <span>Budget <b>{spec.budget != null ? usd(spec.budget) : "none set"}</b></span>
         </div>}
+        {now && !full && spec.notes.length > 0 && (
+          <p className="small muted" style={{ marginTop: 10 }}>{spec.notes[0]}</p>
+        )}
       </div>
 
       {!now ? (
