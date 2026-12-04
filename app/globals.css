@@ -191,3 +191,4 @@ th button[aria-pressed="true"] { color: var(--ink); }
 .progress li.now::before { border-color: var(--cobalt); }
 .plan .links { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-top: auto; }
 .plan .links .btn { margin-top: 0; }
+.error { color: #a3261b; }

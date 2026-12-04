@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { gpuById, providerById } from "@/lib/data";
+import { gpuById, providerById, type Offer } from "@/lib/data";
 import { hoursLabel, parseJob, planJob, taskLabel, type JobSpec, type Plan } from "@/lib/planner";
 import { rate, usd } from "@/lib/cost";
 
@@ -11,6 +11,10 @@ const EXAMPLES = [
   "Serve a 32B chat model in 4-bit for 30 days under $800",
   "Pre-train a 1B model from scratch within 5 days",
 ];
+
+export function rentHref(p: { offer: Offer; nodes: number; hours: number }) {
+  return `/rent?offer=${encodeURIComponent(p.offer.id)}&gpu=${p.offer.gpuId}&count=${p.offer.gpuCount}&nodes=${p.nodes}&hours=${Math.ceil(p.hours)}`;
+}
 
 function PlanCard({ label, plan, pick, note }: { label: string; plan?: Plan; pick?: boolean; note: string }) {
   if (!plan) return null;
@@ -30,17 +34,18 @@ function PlanCard({ label, plan, pick, note }: { label: string; plan?: Plan; pic
         <dt>Provider</dt><dd>{p.name}, {plan.offer.region}</dd>
         <dt>Run time</dt><dd>{hoursLabel(plan.hours)}</dd>
         <dt>Rate</dt><dd>{rate(plan.offer.pricePerGpuHour)}/GPU-hr</dd>
-        <dt>Interrupted runs</dt><dd>{(p.interruptionRate * 100).toFixed(1)}%</dd>
+        <dt>Host</dt><dd>{plan.offer.tier}{plan.offer.hostReliability != null && <>, {(plan.offer.hostReliability * 100).toFixed(1)}% uptime</>}</dd>
+        <dt>Price</dt><dd>{plan.offer.priceType === "Live" ? "Live" : "Listed rate"}</dd>
       </dl>
       {!plan.fitsBudget && <span className="tag bad">Over your budget</span>}
       <div className="links">
-        <Link className="btn" href={`/rent?offer=${plan.offer.id}&nodes=${plan.nodes}&hours=${Math.ceil(plan.hours)}`}>Rent on {p.name}</Link>
+        <Link className="btn" href={rentHref(plan)}>Rent on {p.name}</Link>
       </div>
     </article>
   );
 }
 
-export function Composer({ initial, full = false }: { initial?: string; full?: boolean }) {
+export function Composer({ offers, initial, full = false }: { offers: Offer[]; initial?: string; full?: boolean }) {
   const [text, setText] = useState(initial || EXAMPLES[0]);
   // Deadlines like "by Friday" depend on the visitor's clock and time zone, so plans are worked out in the browser.
   const [now, setNow] = useState<Date | null>(null);
@@ -77,7 +82,7 @@ export function Composer({ initial, full = false }: { initial?: string; full?: b
 
   const usingAi = ai !== null && ai.text === text;
   const spec = usingAi ? ai!.spec : rules;
-  const result = useMemo(() => planJob(spec), [spec]);
+  const result = useMemo(() => planJob(spec, offers), [spec, offers]);
   const nothing = !result.cheapest;
 
   return (
@@ -108,14 +113,14 @@ export function Composer({ initial, full = false }: { initial?: string; full?: b
         <p className="muted" style={{ marginTop: 24 }}>Pricing your job…</p>
       ) : nothing ? (
         <p className="notice" style={{ marginTop: 24 }}>
-          No offer can finish this job in {hoursLabel(spec.deadlineHours)}. Give it more time, or post it as an open call so suppliers can bid on it.
+          No offer can finish this job in {hoursLabel(spec.deadlineHours)}. Give it more time, or <Link href="/open-calls">post it as an open call</Link> and KLIN will watch prices for you.
         </p>
       ) : (
         <>
           <div className="plans">
             <PlanCard label="Cheapest" plan={result.cheapest} note="Lowest total cost that meets your deadline." />
-            <PlanCard label="Balanced" plan={result.balanced} pick note="Best mix of cost, speed and provider reliability." />
-            <PlanCard label={result.secondLabel} plan={result.fastest} note={result.secondLabel === "Fastest" ? "Finishes soonest, whatever the cost." : "Host with the fewest interrupted runs."} />
+            <PlanCard label="Balanced" plan={result.balanced} pick note="Best mix of cost, speed and host reliability." />
+            <PlanCard label={result.secondLabel} plan={result.fastest} note={result.secondLabel === "Fastest" ? "Finishes soonest, whatever the cost." : "Datacenter or highest-uptime host for the price."} />
           </div>
           <p className="small muted" style={{ marginTop: 14 }}>
             Checked {result.considered} offers, {result.withinLimits} fit your deadline and budget. Totals include {Math.round(result.storageGb)} GB of storage and {Math.round(result.egressGb)} GB of download.
@@ -139,7 +144,7 @@ export function Composer({ initial, full = false }: { initial?: string; full?: b
             <table>
               <thead>
                 <tr>
-                  <th>Provider</th><th>Hardware</th><th>Region</th><th className="num">Run time</th><th className="num">GPU cost</th><th className="num">Storage and download</th><th className="num">Total</th><th>Fits</th>
+                  <th>Provider</th><th>Hardware</th><th>Region</th><th>Price</th><th className="num">Run time</th><th className="num">GPU cost</th><th className="num">Storage and download</th><th className="num">Total</th><th>Rent</th>
                 </tr>
               </thead>
               <tbody>
@@ -148,11 +153,13 @@ export function Composer({ initial, full = false }: { initial?: string; full?: b
                     <td>{providerById(p.offer.providerId).name}</td>
                     <td>{p.offer.gpuCount * p.nodes}x {gpuById(p.offer.gpuId).name}</td>
                     <td>{p.offer.region}</td>
+                    <td><span className={`tag${p.offer.priceType === "Live" ? " good" : ""}`}>{p.offer.priceType}</span></td>
                     <td className="num">{hoursLabel(p.hours)}</td>
                     <td className="num">{usd(p.cost.compute)}</td>
                     <td className="num">{usd(p.cost.storage + p.cost.egress)}</td>
                     <td className="num"><b>{usd(p.cost.total)}</b></td>
                     <td>
+                      <Link className="small" href={rentHref(p)}>Rent</Link>{" "}
                       {p.fitsDeadline && p.fitsBudget ? <span className="tag good">Yes</span> : !p.fitsDeadline ? <span className="tag bad">Too slow</span> : <span className="tag bad">Over budget</span>}
                     </td>
                   </tr>
@@ -161,7 +168,7 @@ export function Composer({ initial, full = false }: { initial?: string; full?: b
             </table>
           </div>
           <p className="small muted">
-            How the math works: run time comes from the model size, tokens processed and each GPU&apos;s speed at {Math.round(38)}% utilization. Cost is GPU-hours times the hourly rate, plus storage prorated over a 730-hour month, plus download fees. Prices are sample data in this staging build.
+            How the math works: run time comes from the model size, tokens processed and each GPU&apos;s speed at {Math.round(38)}% utilization. Cost is GPU-hours times the hourly rate, plus storage prorated over a 730-hour month, plus download fees. Live prices refresh every 10 minutes. Listed prices are each provider's published rate. Interruption risk is estimated from the host type and, on Vast.ai, the host's published uptime.
           </p>
         </div>
       )}

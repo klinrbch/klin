@@ -1,4 +1,4 @@
-import { gpuById, offers, providerById, type Offer } from "./data";
+import { gpuById, type Offer } from "./data";
 import { runCost, type CostBreakdown } from "./cost";
 
 // Step 1 reads the job with simple rules. Step 3 swaps this parser for an LLM
@@ -137,7 +137,14 @@ export type Plan = {
   fitsBudget: boolean;
 };
 
-export function planJob(s: JobSpec) {
+// Rough chance a run gets interrupted, from what the offer says about its host.
+// Datacenter capacity rarely drops; community hosts vary, and Vast publishes each host's uptime.
+export function offerRisk(o: Offer) {
+  if (o.tier === "Datacenter") return 0.01;
+  return 0.04 + (o.hostReliability != null ? Math.max(0, 1 - o.hostReliability) : 0.03);
+}
+
+export function planJob(s: JobSpec, offers: Offer[]) {
   const need = memoryNeedGb(s);
   const checkpointGb = s.paramsB * 2;
   const storageGb = Math.max(100, checkpointGb * 3 + 50);
@@ -148,11 +155,12 @@ export function planJob(s: JobSpec) {
     const vram = gpuById(offer.gpuId).vramGb;
     const gpusNeeded = Math.ceil(need / vram);
     let nodes = Math.ceil(gpusNeeded / offer.gpuCount);
-    if (nodes > offer.available || nodes > 4) continue;
+    const maxNodes = Math.min(4, offer.available ?? 4);
+    if (nodes > maxNodes) continue;
     if (offer.gpuCount === 8 && gpusNeeded <= 2 && s.task !== "pretrain") continue; // don't rent 8 GPUs for a small job
     let hours = computeHours(s, offer, nodes);
     // For training, add nodes when that is what it takes to hit the deadline.
-    while (s.task !== "inference" && hours > s.deadlineHours && nodes < Math.min(4, offer.available)) {
+    while (s.task !== "inference" && hours > s.deadlineHours && nodes < maxNodes) {
       nodes += 1;
       hours = computeHours(s, offer, nodes);
     }
@@ -175,12 +183,12 @@ export function planJob(s: JobSpec) {
   // Serving jobs run for a fixed time, so speed means nothing there: pick the most reliable host instead.
   const fastest =
     s.task === "inference"
-      ? pick((p) => providerById(p.offer.providerId).interruptionRate * 1e4 + p.cost.total / 1e4)
+      ? pick((p) => offerRisk(p.offer) * 1e4 + p.cost.total / 1e4)
       : pick((p) => p.hours + p.cost.total / 1e7);
   const minCost = cheapest?.cost.total ?? 1;
   const minHours = fastest?.hours ?? 1;
   const balanced = pick((p) => {
-    const reliability = 1 + providerById(p.offer.providerId).interruptionRate * 4;
+    const reliability = 1 + offerRisk(p.offer) * 4;
     return (p.cost.total / minCost + p.hours / minHours) * reliability;
   });
 

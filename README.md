@@ -2,7 +2,7 @@
 
 KLIN plans, prices and sources GPU jobs. Describe what you want to run, your deadline and your budget, and KLIN compares offers across 8 GPU clouds and gives you three priced plans.
 
-Users plan a job, compare offers, and then rent directly from the provider (Runpod, Vast.ai, Lambda and others). KLIN never takes payment or holds money, and charges no fee. The wallet button is for signing in. GPU prices and provider scores are still sample data from `lib/data.ts` until live feeds are connected.
+Users plan a job, compare offers, and then rent directly from the provider (Runpod, Vast.ai, Lambda and others). KLIN never takes payment or holds money, and charges no fee. The wallet button is for signing in. Prices are live from Vast.ai, Runpod and Akash (public feeds, refreshed every 10 minutes), plus published rates from Lambda, Crusoe, Vultr and Scaleway. Price history, open calls and run reports are stored in Postgres when `DATABASE_URL` is set.
 
 ## How renting works
 
@@ -65,7 +65,9 @@ The GitHub Action in `.github/workflows/ci.yml` checks types and builds on every
 
 ## Where things live
 
-- `lib/data.ts`: sample providers, GPUs, offers and price history (replaced by live feeds in step 2)
+- `lib/data.ts`: providers, GPU models and listed prices (update `LISTED_CHECKED` when you re-check them)
+- `lib/live.ts`: live price feeds with a 10-minute cache
+- `lib/db.ts`: Postgres tables for price history, open calls and run reports (created automatically)
 - `lib/cost.ts`: the cost engine. Plain math, no AI: GPU-hours × rate, plus storage over a 730-hour month, plus download fees
 - `lib/planner.ts`: reads a job description and builds plans (step 3 swaps the rule-based reader for an LLM that returns the same shape)
 - `components/`: logo, navigation, composer, price chart

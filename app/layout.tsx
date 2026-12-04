@@ -5,16 +5,26 @@ import { Logo } from "@/components/Logo";
 import { Nav } from "@/components/Nav";
 import { Providers } from "@/components/Providers";
 import { WalletButton } from "@/components/WalletButton";
+import { siteUrl } from "@/lib/site";
 import "./globals.css";
 
 const display = Bricolage_Grotesque({ subsets: ["latin"], variable: "--font-display", display: "swap" });
 const body = IBM_Plex_Sans({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--font-body", display: "swap" });
 
+const description = "Describe the job you need to run. KLIN prices it against live GPU offers from 7 clouds and gives you plans that meet your deadline and budget.";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
   title: { default: "KLIN: plan, price and source GPU jobs", template: "%s | KLIN" },
   icons: { icon: "/favicon.svg" },
-  description: "Describe the job you need to run. KLIN compares GPU offers across 8 clouds and gives you priced plans that meet your deadline and budget.",
+  description,
+  applicationName: "KLIN",
+  alternates: { canonical: "/" },
+  openGraph: { type: "website", siteName: "KLIN", title: "KLIN: plan, price and source GPU jobs", description, url: "/" },
+  twitter: { card: "summary_large_image", title: "KLIN: plan, price and source GPU jobs", description },
 };
+
+export const viewport = { themeColor: "#18222b" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -22,7 +32,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <Providers>
         <div className="staging">
-          <div className="wrap">You rent directly from each provider. KLIN never handles your money. GPU prices and provider scores are sample data.</div>
+          <div className="wrap">You rent directly from each provider. KLIN never handles your money and charges no fee.</div>
         </div>
         <header className="site-head">
           <div className="wrap">
@@ -40,7 +50,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <div className="wrap">
             <p>KLIN compares GPU offers. You rent and pay on the provider&apos;s own site.</p>
             <p>
-              <Link href="/token">Token</Link>&nbsp;&nbsp;&nbsp;<Link href="/docs">API and docs</Link>&nbsp;&nbsp;&nbsp;<Link href="/providers">Provider scores</Link>
+              <Link href="/token">Token</Link>&nbsp;&nbsp;&nbsp;<Link href="/docs">API and docs</Link>&nbsp;&nbsp;&nbsp;<Link href="/providers">Providers</Link>&nbsp;&nbsp;&nbsp;<Link href="/terms">Terms</Link>&nbsp;&nbsp;&nbsp;<Link href="/privacy">Privacy</Link>
             </p>
           </div>
         </footer>

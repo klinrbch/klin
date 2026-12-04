@@ -1,8 +1,12 @@
 import { aiParseJob } from "@/lib/aiParse";
+import { ipHash, rateLimited } from "@/lib/request";
 
 // POST { text, localTime } -> { source: "ai", spec } or { source: "rules" } when the AI is unavailable.
 // The browser falls back to its own keyword rules, so Plan a job always works.
 export async function POST(request: Request) {
+  if (rateLimited(`parse:${ipHash(request)}`, 30, 60_000)) {
+    return Response.json({ source: "rules", reason: "rate limited" }, { status: 429 });
+  }
   let body: { text?: unknown; localTime?: unknown };
   try {
     body = await request.json();

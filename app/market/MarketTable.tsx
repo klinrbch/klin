@@ -1,12 +1,12 @@
 "use client";
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { gpuById, gpus, offers, providerById, providers } from "@/lib/data";
+import { gpuById, gpus, providerById, providers, type Offer } from "@/lib/data";
 import { rate } from "@/lib/cost";
 
 type SortKey = "price" | "vram" | "available";
 
-export function MarketTable() {
+export function MarketTable({ offers }: { offers: Offer[] }) {
   const [gpu, setGpu] = useState("all");
   const [provider, setProvider] = useState("all");
   const [priceType, setPriceType] = useState("all");
@@ -21,10 +21,10 @@ export function MarketTable() {
         (priceType === "all" || o.priceType === priceType) &&
         gpuById(o.gpuId).vramGb >= minVram,
     );
-    const key = (o: (typeof offers)[number]) =>
-      sort === "price" ? o.pricePerGpuHour : sort === "vram" ? -gpuById(o.gpuId).vramGb : -o.available;
+    const key = (o: Offer) =>
+      sort === "price" ? o.pricePerGpuHour : sort === "vram" ? -gpuById(o.gpuId).vramGb : -(o.available ?? 0);
     return list.sort((a, b) => key(a) - key(b));
-  }, [gpu, provider, priceType, minVram, sort]);
+  }, [offers, gpu, provider, priceType, minVram, sort]);
 
   const sortButton = (k: SortKey, label: string) => (
     <button type="button" onClick={() => setSort(k)} aria-pressed={sort === k}>
@@ -52,9 +52,9 @@ export function MarketTable() {
         <div>
           <label htmlFor="f-type">Price type</label>
           <select id="f-type" value={priceType} onChange={(e) => setPriceType(e.target.value)}>
-            <option value="all">Confirmed and catalog</option>
-            <option value="Confirmed">Confirmed only</option>
-            <option value="Catalog">Catalog only</option>
+            <option value="all">Live and listed</option>
+            <option value="Live">Live only</option>
+            <option value="Listed">Listed only</option>
           </select>
         </div>
         <div>
@@ -79,7 +79,8 @@ export function MarketTable() {
               <th>Region</th>
               <th className="num">{sortButton("price", "Per GPU-hour")}</th>
               <th className="num">Per node-hour</th>
-              <th className="num">{sortButton("available", "Nodes free")}</th>
+              <th className="num">{sortButton("available", "Free now")}</th>
+              <th>Host</th>
               <th>Price type</th>
               <th><span className="sr-only">Action</span></th>
             </tr>
@@ -95,9 +96,10 @@ export function MarketTable() {
                   <td>{o.region}</td>
                   <td className="num"><b>{rate(o.pricePerGpuHour)}</b></td>
                   <td className="num">{rate(o.pricePerGpuHour * o.gpuCount)}</td>
-                  <td className="num">{o.available}</td>
-                  <td><span className={`tag${o.priceType === "Confirmed" ? " good" : ""}`}>{o.priceType}</span></td>
-                  <td><Link className="btn wallet-btn" href={`/rent?offer=${o.id}&nodes=1&hours=8`}>Rent</Link></td>
+                  <td className="num">{o.available ?? <span className="muted">n/a</span>}</td>
+                  <td>{o.tier}{o.hostReliability != null && <span className="small muted"><br />{(o.hostReliability * 100).toFixed(1)}% uptime</span>}</td>
+                  <td><span className={`tag${o.priceType === "Live" ? " good" : ""}`}>{o.priceType}</span></td>
+                  <td><Link className="btn wallet-btn" href={`/rent?offer=${encodeURIComponent(o.id)}&gpu=${o.gpuId}&count=${o.gpuCount}&nodes=1&hours=8`}>Rent</Link></td>
                 </tr>
               );
             })}

@@ -1,130 +1,168 @@
 "use client";
 import { useEffect, useState } from "react";
-import { openCalls } from "@/lib/data";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { gpuById, providerById } from "@/lib/data";
+import { rate } from "@/lib/cost";
+import type { OpenCall } from "@/lib/db";
 
-type Sealed = { id: string; title: string; gpus: string; hours: number; closes: string; commitment: string; ciphertext: string };
-
-const hex = (buf: ArrayBuffer) => Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
-
-// Encrypts the budget with AES-256-GCM and makes a salted SHA-256 commitment.
-// The key stays in this browser. At reveal time the key and salt prove the budget was never changed.
-async function seal(budget: string) {
-  const key = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, true, ["encrypt", "decrypt"]);
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const salt = crypto.getRandomValues(new Uint8Array(16));
-  const data = new TextEncoder().encode(budget);
-  const ciphertext = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, data);
-  const commitment = await crypto.subtle.digest("SHA-256", new Uint8Array([...salt, ...data]));
-  const rawKey = await crypto.subtle.exportKey("raw", key);
-  return { ciphertext: hex(ciphertext), commitment: hex(commitment), secret: { key: hex(rawKey), iv: hex(iv.buffer), salt: hex(salt.buffer) } };
-}
+export type CallView = OpenCall & { best: { price: number; providerId: string; live: boolean; href: string } | null };
+type Opt = { id: string; name: string };
 
 function timeLeft(iso: string, now: number) {
   const ms = Date.parse(iso) - now;
   if (ms <= 0) return "Closed";
   const h = Math.floor(ms / 36e5);
-  return h >= 48 ? `${Math.floor(h / 24)} days left` : `${h} h left`;
+  return h >= 48 ? `${Math.floor(h / 24)} days left` : h >= 1 ? `${h} h left` : "Closing soon";
 }
 
-export function OpenCalls() {
+export function OpenCalls({ calls, enabled, gpus }: { calls: CallView[]; enabled: boolean; gpus: Opt[] }) {
+  const router = useRouter();
   const [now, setNow] = useState<number | null>(null);
-  const [mine, setMine] = useState<Sealed[]>([]);
-  const [form, setForm] = useState({ title: "", gpus: "", hours: "", budget: "", days: "3" });
+  const [mine, setMine] = useState<Record<string, string>>({});
+  const [form, setForm] = useState({ title: "", job: "", gpuId: "h100", gpuCount: "8", maxPrice: "", days: "7" });
   const [busy, setBusy] = useState(false);
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
 
   useEffect(() => {
     setNow(Date.now());
     try {
-      setMine(JSON.parse(localStorage.getItem("kiln-calls") || "[]"));
+      setMine(JSON.parse(localStorage.getItem("klin-call-tokens") || "{}"));
     } catch {}
   }, []);
 
-  const valid = form.title.trim() && form.gpus.trim() && Number(form.hours) > 0 && Number(form.budget) > 0;
+  function keep(next: Record<string, string>) {
+    setMine(next);
+    localStorage.setItem("klin-call-tokens", JSON.stringify(next));
+  }
+
+  const valid = form.title.trim().length >= 6 && Number(form.gpuCount) >= 1;
 
   async function post(e: React.FormEvent) {
     e.preventDefault();
     if (!valid) return;
     setBusy(true);
-    const sealed = await seal(form.budget);
-    const call: Sealed = {
-      id: `oc-${Math.floor(1100 + Math.random() * 800)}`,
-      title: form.title.trim(),
-      gpus: form.gpus.trim(),
-      hours: Number(form.hours),
-      closes: new Date(Date.now() + Number(form.days) * 864e5).toISOString(),
-      commitment: sealed.commitment,
-      ciphertext: sealed.ciphertext,
-    };
-    const next = [call, ...mine];
-    setMine(next);
-    localStorage.setItem("kiln-calls", JSON.stringify(next));
-    localStorage.setItem(`kiln-secret-${call.id}`, JSON.stringify(sealed.secret));
-    setForm({ title: "", gpus: "", hours: "", budget: "", days: "3" });
-    setStatus(`Open call posted. Your budget is sealed, and its key is saved in this browser only.`);
+    setStatus(null);
+    try {
+      const res = await fetch("/api/open-calls", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ title: form.title, job: form.job, gpuId: form.gpuId, gpuCount: Math.floor(Number(form.gpuCount)), maxPrice: Number(form.maxPrice) > 0 ? Number(form.maxPrice) : null, days: Number(form.days) }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setStatus({ ok: false, text: data.error || "The call couldn't be posted." });
+      } else {
+        keep({ ...mine, [data.id]: data.token });
+        setForm({ ...form, title: "", job: "", maxPrice: "" });
+        setStatus({ ok: true, text: "Open call posted. Only this browser can take it down." });
+        router.refresh();
+      }
+    } catch {
+      setStatus({ ok: false, text: "The call couldn't be sent. Check your connection and try again." });
+    }
     setBusy(false);
   }
+
+  async function remove(id: string) {
+    const res = await fetch("/api/open-calls", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, token: mine[id] }) });
+    if (res.ok) {
+      const next = { ...mine };
+      delete next[id];
+      keep(next);
+      router.refresh();
+    }
+  }
+
+  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setForm({ ...form, [k]: e.target.value });
 
   return (
     <div className="split">
       <div className="stack" style={{ ["--gap" as string]: "24px" }}>
-        <h2>Calls taking bids</h2>
-        <ul className="list card">
-          {[...mine, ...openCalls].map((c) => (
-            <li key={c.id}>
-              <span>
-                <b>{c.title}</b>
-                <br />
-                <span className="small muted">{c.gpus}, about {c.hours} hours</span>
-                {"commitment" in c && (
-                  <>
+        <h2>Calls looking for GPUs</h2>
+        {calls.length === 0 ? (
+          <p className="muted card">{enabled ? "No open calls right now. Post the first one." : "Open calls go live once KLIN's database is connected."}</p>
+        ) : (
+          <ul className="list card">
+            {calls.map((c) => {
+              const hit = c.best && c.maxPrice != null && c.best.price <= c.maxPrice;
+              return (
+                <li key={c.id}>
+                  <span>
+                    <b>{c.title}</b>
                     <br />
-                    <span className="small muted">Budget commitment {String(c.commitment).slice(0, 16)}…</span>
-                  </>
-                )}
-              </span>
-              <span style={{ textAlign: "right" }}>
-                {"commitment" in c ? <span className="tag hot">Yours</span> : <span className="tag">{c.bids} sealed bids</span>}
-                <br />
-                <span className="small muted">{now ? timeLeft(c.closes, now) : ""}</span>
-              </span>
-            </li>
-          ))}
-        </ul>
+                    <span className="small muted">
+                      {c.gpuCount}x {c.gpuId ? gpuById(c.gpuId).name : "any GPU"}
+                      {c.maxPrice != null && <>, up to {rate(c.maxPrice)}/GPU-hr</>}
+                      {c.job && <>. {c.job}</>}
+                    </span>
+                    <br />
+                    {c.best ? (
+                      <span className="small">
+                        {hit ? "Match: " : "Cheapest now: "}
+                        {rate(c.best.price)} on {providerById(c.best.providerId).name}{!c.best.live && " (listed rate)"}. <Link href={c.best.href}>See it</Link>
+                      </span>
+                    ) : (
+                      <span className="small muted">No offers for this GPU right now.</span>
+                    )}
+                  </span>
+                  <span style={{ textAlign: "right" }}>
+                    {hit && <span className="tag good">Price match</span>}
+                    {mine[c.id] && <span className="tag hot">Yours</span>}
+                    <br />
+                    <span className="small muted">{now ? timeLeft(c.closesAt, now) : ""}</span>
+                    {mine[c.id] && (
+                      <>
+                        <br />
+                        <button type="button" className="chip" onClick={() => remove(c.id)}>Take down</button>
+                      </>
+                    )}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </div>
 
       <form className="card stack" onSubmit={post}>
         <h2 style={{ fontSize: "1.4rem" }}>Post an open call</h2>
         <div>
           <label htmlFor="oc-title">What do you need to run?</label>
-          <input id="oc-title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Fine-tune a 70B model on support tickets" />
+          <input id="oc-title" maxLength={90} value={form.title} onChange={set("title")} placeholder="Fine-tune a 70B model on support tickets" />
         </div>
         <div>
-          <label htmlFor="oc-gpus">Hardware</label>
-          <input id="oc-gpus" value={form.gpus} onChange={(e) => setForm({ ...form, gpus: e.target.value })} placeholder="8x H100, or anything with 640 GB of memory" />
+          <label htmlFor="oc-job">Details</label>
+          <textarea id="oc-job" maxLength={300} rows={2} value={form.job} onChange={set("job")} placeholder="About 120 hours, needs InfiniBand, EU only. Optional." />
         </div>
         <div className="fields">
           <div>
-            <label htmlFor="oc-hours">Hours of compute</label>
-            <input id="oc-hours" type="number" min="1" value={form.hours} onChange={(e) => setForm({ ...form, hours: e.target.value })} />
+            <label htmlFor="oc-gpu">GPU</label>
+            <select id="oc-gpu" value={form.gpuId} onChange={set("gpuId")}>{gpus.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select>
           </div>
           <div>
-            <label htmlFor="oc-days">Takes bids for</label>
-            <select id="oc-days" value={form.days} onChange={(e) => setForm({ ...form, days: e.target.value })}>
+            <label htmlFor="oc-count">How many</label>
+            <input id="oc-count" type="number" min="1" max="512" value={form.gpuCount} onChange={set("gpuCount")} />
+          </div>
+        </div>
+        <div className="fields">
+          <div>
+            <label htmlFor="oc-max">Most you&apos;ll pay per GPU-hour, USD</label>
+            <input id="oc-max" type="number" min="0" step="0.01" value={form.maxPrice} onChange={set("maxPrice")} placeholder="Optional" />
+          </div>
+          <div>
+            <label htmlFor="oc-days">Keep it open for</label>
+            <select id="oc-days" value={form.days} onChange={set("days")}>
               <option value="1">1 day</option>
               <option value="3">3 days</option>
               <option value="7">7 days</option>
+              <option value="14">14 days</option>
             </select>
           </div>
         </div>
-        <div>
-          <label htmlFor="oc-budget">Maximum budget, in USD</label>
-          <input id="oc-budget" type="number" min="1" value={form.budget} onChange={(e) => setForm({ ...form, budget: e.target.value })} />
-          <p className="small muted" style={{ marginTop: 6 }}>Encrypted in your browser with AES-256. Only a fingerprint of it is posted.</p>
-        </div>
-        <button className="btn" type="submit" disabled={!valid || busy}>{busy ? "Sealing your budget…" : "Post open call"}</button>
-        {status && <p className="small" role="status">{status}</p>}
-        <p className="small muted">In this staging build, calls are saved in your browser and suppliers are simulated.</p>
+        <button className="btn" type="submit" disabled={!enabled || !valid || busy}>{busy ? "Posting…" : "Post open call"}</button>
+        {status && <p className={`small${status.ok ? "" : " error"}`} role="status">{status.text}</p>}
+        <p className="small muted">Open calls are public. Don&apos;t include contact details or anything private.</p>
       </form>
     </div>
   );
