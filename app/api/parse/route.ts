@@ -1,0 +1,23 @@
+import { aiParseJob } from "@/lib/aiParse";
+
+// POST { text, localTime } -> { source: "ai", spec } or { source: "rules" } when the AI is unavailable.
+// The browser falls back to its own keyword rules, so Plan a job always works.
+export async function POST(request: Request) {
+  let body: { text?: unknown; localTime?: unknown };
+  try {
+    body = await request.json();
+  } catch {
+    return Response.json({ source: "rules", reason: "bad request" }, { status: 400 });
+  }
+  const text = String(body.text ?? "").trim().slice(0, 400);
+  const localTime = String(body.localTime ?? new Date().toISOString()).slice(0, 80);
+  if (text.length < 3) return Response.json({ source: "rules", reason: "too short" });
+
+  try {
+    const spec = await aiParseJob(text, localTime);
+    return Response.json({ source: "ai", spec });
+  } catch (e) {
+    console.error("AI parse failed:", (e as Error).message);
+    return Response.json({ source: "rules", reason: "ai unavailable" });
+  }
+}

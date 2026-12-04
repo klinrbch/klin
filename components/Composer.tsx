@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { gpuById, providerById } from "@/lib/data";
-import { hoursLabel, parseJob, planJob, taskLabel, type Plan } from "@/lib/planner";
+import { hoursLabel, parseJob, planJob, taskLabel, type JobSpec, type Plan } from "@/lib/planner";
 import { rate, usd } from "@/lib/cost";
 
 const EXAMPLES = [
@@ -45,7 +45,38 @@ export function Composer({ initial, full = false }: { initial?: string; full?: b
   // Deadlines like "by Friday" depend on the visitor's clock and time zone, so plans are worked out in the browser.
   const [now, setNow] = useState<Date | null>(null);
   useEffect(() => setNow(new Date()), []);
-  const spec = useMemo(() => parseJob(text, now ?? new Date(0)), [text, now]);
+  const rules = useMemo(() => parseJob(text, now ?? new Date(0)), [text, now]);
+
+  // Ask the AI reader once typing pauses. Until it answers, or if it can't, the keyword rules are used.
+  const [ai, setAi] = useState<{ text: string; spec: JobSpec } | null>(null);
+  const [reading, setReading] = useState(false);
+  useEffect(() => {
+    if (!now) return;
+    const q = text.trim();
+    if (q.length < 3) return;
+    const ctrl = new AbortController();
+    const timer = setTimeout(async () => {
+      setReading(true);
+      try {
+        const d = new Date();
+        const localTime = `${d.toISOString()} (${Intl.DateTimeFormat().resolvedOptions().timeZone}, ${d.toLocaleString("en-US", { weekday: "long", year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })})`;
+        const res = await fetch("/api/parse", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: q, localTime }), signal: ctrl.signal });
+        const data = await res.json();
+        if (data.source === "ai") setAi({ text, spec: data.spec });
+      } catch {
+        // keep the keyword reading
+      } finally {
+        if (!ctrl.signal.aborted) setReading(false);
+      }
+    }, 700);
+    return () => {
+      clearTimeout(timer);
+      ctrl.abort();
+    };
+  }, [text, now]);
+
+  const usingAi = ai !== null && ai.text === text;
+  const spec = usingAi ? ai!.spec : rules;
   const result = useMemo(() => planJob(spec), [spec]);
   const nothing = !result.cheapest;
 
@@ -62,7 +93,7 @@ export function Composer({ initial, full = false }: { initial?: string; full?: b
           ))}
         </div>
         {now && <div className="spec" aria-live="polite">
-          <span>KLIN read this as <b>{taskLabel[spec.task]}</b></span>
+          <span>KLIN read this as <b>{taskLabel[spec.task]}</b> <span className={`tag${usingAi ? " good" : ""}`}>{reading ? "Reading…" : usingAi ? "Read by AI" : "Quick read"}</span></span>
           <span>Model <b>{spec.paramsB}B</b>{spec.quantBits !== 16 && <> in <b>{spec.quantBits}-bit</b></>}</span>
           <span>Needs <b>{Math.ceil(result.memoryNeedGb)} GB</b> of GPU memory</span>
           {spec.task === "inference" ? <span>Serving for <b>{hoursLabel(spec.serveHours)}</b></span> : <span>Deadline <b>{hoursLabel(spec.deadlineHours)}</b> from now</span>}
