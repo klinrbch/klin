@@ -16,7 +16,7 @@ async function getJson(url: string, init?: RequestInit) {
   const res = await fetch(url, {
     ...init,
     headers: { accept: "application/json", "user-agent": "KLIN price index", ...(init?.headers || {}) },
-    cache: "no-store",
+    next: { revalidate: REFRESH_SECONDS },
     signal: AbortSignal.timeout(9000),
   });
   if (!res.ok) throw new Error(`${new URL(url).host} answered ${res.status}`);
