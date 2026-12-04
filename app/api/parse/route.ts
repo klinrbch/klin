@@ -17,7 +17,9 @@ export async function POST(request: Request) {
     const spec = await aiParseJob(text, localTime);
     return Response.json({ source: "ai", spec });
   } catch (e) {
-    console.error("AI parse failed:", (e as Error).message);
-    return Response.json({ source: "rules", reason: "ai unavailable" });
+    const message = (e as Error).message || "unknown error";
+    console.error("AI parse failed:", message);
+    // The gateway's message says why (no credits, model not on the free tier, not signed in). It holds no secrets.
+    return Response.json({ source: "rules", reason: "ai unavailable", detail: message.split("\n")[0].slice(0, 240) });
   }
 }
