@@ -97,7 +97,7 @@ export function MarketTable() {
                   <td className="num">{rate(o.pricePerGpuHour * o.gpuCount)}</td>
                   <td className="num">{o.available}</td>
                   <td><span className={`tag${o.priceType === "Confirmed" ? " good" : ""}`}>{o.priceType}</span></td>
-                  <td><Link className="btn wallet-btn" href={`/checkout?offer=${o.id}&nodes=1&hours=8`}>Rent</Link></td>
+                  <td><Link className="btn wallet-btn" href={`/rent?offer=${o.id}&nodes=1&hours=8`}>Rent</Link></td>
                 </tr>
               );
             })}

@@ -5,7 +5,6 @@ import { Logo } from "@/components/Logo";
 import { Nav } from "@/components/Nav";
 import { Providers } from "@/components/Providers";
 import { WalletButton } from "@/components/WalletButton";
-import { modeCopy, payMode } from "@/lib/config";
 import "./globals.css";
 
 const display = Bricolage_Grotesque({ subsets: ["latin"], variable: "--font-display", display: "swap" });
@@ -23,7 +22,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <Providers>
         <div className="staging">
-          <div className="wrap">{modeCopy[payMode].label}: {modeCopy[payMode].line} GPU prices and provider scores are sample data.</div>
+          <div className="wrap">You rent directly from each provider. KLIN never handles your money. GPU prices and provider scores are sample data.</div>
         </div>
         <header className="site-head">
           <div className="wrap">
@@ -39,9 +38,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <main>{children}</main>
         <footer className="site-foot">
           <div className="wrap">
-            <p>Pay from your own wallet. KLIN never holds your keys.</p>
+            <p>KLIN compares GPU offers. You rent and pay on the provider&apos;s own site.</p>
             <p>
-              <Link href="/token">Token</Link>&nbsp;&nbsp;&nbsp;<Link href="/rentals">My rentals</Link>&nbsp;&nbsp;&nbsp;<Link href="/docs">API and docs</Link>&nbsp;&nbsp;&nbsp;<Link href="/providers">Provider scores</Link>
+              <Link href="/token">Token</Link>&nbsp;&nbsp;&nbsp;<Link href="/docs">API and docs</Link>&nbsp;&nbsp;&nbsp;<Link href="/providers">Provider scores</Link>
             </p>
           </div>
         </footer>

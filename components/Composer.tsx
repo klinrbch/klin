@@ -34,8 +34,7 @@ function PlanCard({ label, plan, pick, note }: { label: string; plan?: Plan; pic
       </dl>
       {!plan.fitsBudget && <span className="tag bad">Over your budget</span>}
       <div className="links">
-        <Link className="btn" href={`/checkout?offer=${plan.offer.id}&nodes=${plan.nodes}&hours=${Math.ceil(plan.hours)}`}>Rent this plan</Link>
-        <a className="small" href={p.url} target="_blank" rel="noreferrer">or open {p.name}</a>
+        <Link className="btn" href={`/rent?offer=${plan.offer.id}&nodes=${plan.nodes}&hours=${Math.ceil(plan.hours)}`}>Rent on {p.name}</Link>
       </div>
     </article>
   );

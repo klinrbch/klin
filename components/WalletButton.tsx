@@ -29,7 +29,7 @@ export function WalletButton() {
       <summary className="btn ghost wallet-btn"><span className="wallet-dot on" aria-hidden="true" />{short(address)}</summary>
       <div className="wallet-pop">
         <p className="small muted">Connected on {targetChain.name}</p>
-        <a href="/rentals">My rentals</a>
+        <a href="/token">Token</a>
         <button type="button" className="chip" onClick={() => disconnect.mutate()}>Disconnect</button>
       </div>
     </details>

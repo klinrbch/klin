@@ -2,24 +2,13 @@
 
 KLIN plans, prices and sources GPU jobs. Describe what you want to run, your deadline and your budget, and KLIN compares offers across 8 GPU clouds and gives you three priced plans.
 
-Users can plan a job, connect a wallet, and rent GPUs by paying in USDC. GPU prices and provider scores are still sample data from `lib/data.ts` until live feeds are connected.
+Users plan a job, compare offers, and then rent directly from the provider (Runpod, Vast.ai, Lambda and others). KLIN never takes payment or holds money, and charges no fee. The wallet button is for signing in. GPU prices and provider scores are still sample data from `lib/data.ts` until live feeds are connected.
 
-## Payment modes
+## How renting works
 
-The site picks its mode from environment variables, and every page shows which mode it is in.
-
-| Mode | When | What happens |
-| --- | --- | --- |
-| Demo | `NEXT_PUBLIC_TREASURY_ADDRESS` is empty | No payment. Orders are simulated. Safe default for a first deploy |
-| Test | Treasury set, `NEXT_PUBLIC_KLIN_NETWORK=testnet` | Real wallet flow with **test USDC on Base Sepolia**. No real money moves. Get test USDC at https://faucet.circle.com |
-| Live | Treasury set, `NEXT_PUBLIC_KLIN_NETWORK=mainnet` | **Real USDC on Base** goes to your treasury wallet |
-
-How a paid order works:
-1. The buyer connects a wallet (any browser wallet, or Coinbase Wallet with QR code or passkey).
-2. They pay the quoted total in USDC straight to your treasury address.
-3. `POST /api/orders` re-prices the order on the server and checks the transaction on-chain: it must succeed and move at least the total from the buyer to your treasury.
-4. The order is confirmed, saved in the buyer's browser under My rentals, and sent to your `ORDER_WEBHOOK_URL` (Discord or Slack) with the buyer's email.
-5. **You set up the GPUs** on the provider and email the access details. Automatic provisioning through provider APIs is the next step.
+1. A user describes a job or picks an offer in the market.
+2. **Rent on <provider>** opens `/rent`, which shows the exact GPU, count, region and an estimated cost, with a copy button.
+3. **Continue to <provider>** opens the provider's own site, where the user signs in, rents and pays.
 
 ## Token contract address
 
@@ -35,8 +24,7 @@ Set `NEXT_PUBLIC_TOKEN_CA` at launch and redeploy. Until then, the box on the ho
 | `/radar` | 60-day price history per GPU, cheapest weekday, price alerts (saved in the browser for now) |
 | `/open-calls` | Post a job for suppliers to bid on. The budget is encrypted in the browser (AES-256-GCM) |
 | `/providers` | Provider reliability scores from logged runs |
-| `/checkout` | Rent an offer: pick nodes, hours and disk, connect a wallet, pay in USDC |
-| `/rentals` | Orders placed from this browser |
+| `/rent` | What to pick on the provider, estimated cost, and a button to the provider's site |
 | `/token` | Token contract address, with copy button and safety notes |
 | `/docs` | Read-only API docs |
 | `/api/v1/plan?q=...` | Price a job described in plain language |
@@ -70,7 +58,7 @@ Then open http://localhost:3000.
    ```
 3. Go to [vercel.com/new](https://vercel.com/new), import the repository, and keep the default Next.js settings.
 4. In the Vercel project, go to **Settings → Environments** and make sure **Production branch** is `main`. Every push to `staging` then gets its own preview URL, which is your staging site.
-5. Add the environment variables from `.env.example` in Vercel (start with none for demo mode).
+5. Add the token variables from `.env.example` in Vercel when the token launches.
 6. Work on `staging`. When staging looks right, merge `staging` into `main` to go live.
 
 The GitHub Action in `.github/workflows/ci.yml` checks types and builds on every push and pull request, so a broken change shows up before it reaches staging.

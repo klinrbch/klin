@@ -19,7 +19,7 @@ export default function TokenPage() {
           <ul style={{ margin: 0, paddingLeft: 20 }}>
             <li>KLIN will never message you first or ask for your seed phrase.</li>
             <li>Before you buy, check the address matches this page letter for letter.</li>
-            <li>Renting GPUs on KLIN only needs USDC. You never need the token to use the site.</li>
+            <li>You never need the token to use KLIN. Comparing and renting GPUs is free.</li>
           </ul>
         </div>
         <p><Link className="btn ghost" href="/compose">Plan a GPU job</Link></p>

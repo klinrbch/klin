@@ -40,8 +40,8 @@ export default function Home() {
               <p className="muted">Every total includes storage and download fees, and is checked against real reliability from past runs.</p>
             </li>
             <li>
-              <h3>Rent it in one step</h3>
-              <p className="muted">Connect your wallet and pay in USDC. KLIN sets up the GPUs and emails you the access details.</p>
+              <h3>Rent on the provider</h3>
+              <p className="muted">KLIN tells you exactly what to pick, then sends you to the provider to rent and pay. No KLIN fee, and KLIN never holds your money.</p>
             </li>
             <li>
               <h3>Log how it went</h3>

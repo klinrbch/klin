@@ -4,6 +4,7 @@ export type Provider = {
   id: string;
   name: string;
   url: string;
+  deployUrl: string; // where a user starts a GPU on the provider's own site
   kind: "Marketplace" | "Cloud" | "Decentralized";
   runsLogged: number;
   interruptionRate: number; // share of logged runs that were interrupted
@@ -33,14 +34,14 @@ export type Offer = {
 };
 
 export const providers: Provider[] = [
-  { id: "vast", name: "Vast.ai", url: "https://vast.ai", kind: "Marketplace", runsLogged: 412, interruptionRate: 0.071, estimateAccuracy: 1.06, medianStartMinutes: 4 },
-  { id: "runpod", name: "Runpod", url: "https://www.runpod.io", kind: "Cloud", runsLogged: 538, interruptionRate: 0.024, estimateAccuracy: 1.02, medianStartMinutes: 2 },
-  { id: "lambda", name: "Lambda", url: "https://lambda.ai", kind: "Cloud", runsLogged: 301, interruptionRate: 0.009, estimateAccuracy: 1.01, medianStartMinutes: 6 },
-  { id: "crusoe", name: "Crusoe", url: "https://crusoe.ai", kind: "Cloud", runsLogged: 122, interruptionRate: 0.012, estimateAccuracy: 1.03, medianStartMinutes: 9 },
-  { id: "akash", name: "Akash Network", url: "https://akash.network", kind: "Decentralized", runsLogged: 97, interruptionRate: 0.088, estimateAccuracy: 1.09, medianStartMinutes: 7 },
-  { id: "cudo", name: "CUDO Compute", url: "https://www.cudocompute.com", kind: "Cloud", runsLogged: 41, interruptionRate: 0.031, estimateAccuracy: 1.04, medianStartMinutes: 8 },
-  { id: "vultr", name: "Vultr", url: "https://www.vultr.com", kind: "Cloud", runsLogged: 88, interruptionRate: 0.015, estimateAccuracy: 1.02, medianStartMinutes: 5 },
-  { id: "scaleway", name: "Scaleway", url: "https://www.scaleway.com", kind: "Cloud", runsLogged: 64, interruptionRate: 0.018, estimateAccuracy: 1.03, medianStartMinutes: 6 },
+  { id: "vast", name: "Vast.ai", url: "https://vast.ai", deployUrl: "https://cloud.vast.ai/create/", kind: "Marketplace", runsLogged: 412, interruptionRate: 0.071, estimateAccuracy: 1.06, medianStartMinutes: 4 },
+  { id: "runpod", name: "Runpod", url: "https://www.runpod.io", deployUrl: "https://console.runpod.io/deploy", kind: "Cloud", runsLogged: 538, interruptionRate: 0.024, estimateAccuracy: 1.02, medianStartMinutes: 2 },
+  { id: "lambda", name: "Lambda", url: "https://lambda.ai", deployUrl: "https://lambda.ai", kind: "Cloud", runsLogged: 301, interruptionRate: 0.009, estimateAccuracy: 1.01, medianStartMinutes: 6 },
+  { id: "crusoe", name: "Crusoe", url: "https://crusoe.ai", deployUrl: "https://crusoe.ai", kind: "Cloud", runsLogged: 122, interruptionRate: 0.012, estimateAccuracy: 1.03, medianStartMinutes: 9 },
+  { id: "akash", name: "Akash Network", url: "https://akash.network", deployUrl: "https://console.akash.network", kind: "Decentralized", runsLogged: 97, interruptionRate: 0.088, estimateAccuracy: 1.09, medianStartMinutes: 7 },
+  { id: "cudo", name: "CUDO Compute", url: "https://www.cudocompute.com", deployUrl: "https://www.cudocompute.com", kind: "Cloud", runsLogged: 41, interruptionRate: 0.031, estimateAccuracy: 1.04, medianStartMinutes: 8 },
+  { id: "vultr", name: "Vultr", url: "https://www.vultr.com", deployUrl: "https://www.vultr.com", kind: "Cloud", runsLogged: 88, interruptionRate: 0.015, estimateAccuracy: 1.02, medianStartMinutes: 5 },
+  { id: "scaleway", name: "Scaleway", url: "https://www.scaleway.com", deployUrl: "https://www.scaleway.com", kind: "Cloud", runsLogged: 64, interruptionRate: 0.018, estimateAccuracy: 1.03, medianStartMinutes: 6 },
 ];
 
 export const gpus: Gpu[] = [
