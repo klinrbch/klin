@@ -1,7 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { after } from "next/server";
-import { LISTED_CHECKED, listedPrices, type Offer } from "./data";
+import { listedChecked, listedPrices, type Offer } from "./data";
 import { recordSnapshot } from "./db";
 
 // Prices are fetched on the server and cached for this long.
@@ -220,7 +220,7 @@ function listed(): Offer[] {
       hostReliability: null,
       storagePerGbMonth: 0.1,
       egressPerGb: 0,
-      checkedAt: `${LISTED_CHECKED}T00:00:00Z`,
+      checkedAt: `${listedChecked[l.providerId]}T00:00:00Z`,
     })),
   );
 }
@@ -243,7 +243,7 @@ async function load(): Promise<Market> {
   const l = listed();
   offers.push(...l);
   for (const id of new Set(l.map((o) => o.providerId))) {
-    sources.push({ providerId: id, mode: "listed", ok: true, count: l.filter((o) => o.providerId === id).length, checkedAt: `${LISTED_CHECKED}T00:00:00Z` });
+    sources.push({ providerId: id, mode: "listed", ok: true, count: l.filter((o) => o.providerId === id).length, checkedAt: `${listedChecked[id]}T00:00:00Z` });
   }
   return { offers, sources, updatedAt: now };
 }

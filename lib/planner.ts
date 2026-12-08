@@ -68,14 +68,14 @@ export function parseJob(text: string, now = new Date()): JobSpec {
   }
 
   let serveHours = 24;
-  const fm = t.match(/for\s+(a|an|one|\d+)\s*(hours?|days?|weeks?|months?)/);
+  const fm = t.match(/for\s+(?:(?:up to|under|less than)\s+)?(a|an|one|\d+)\s*(hours?|days?|weeks?|months?)/);
   if (fm) {
     const n = /^\d/.test(fm[1]) ? parseInt(fm[1]) : 1;
     serveHours = n * ({ h: 1, d: 24, w: 168, m: 730 }[fm[2][0] as "h" | "d" | "w" | "m"]);
   } else if (task === "inference") notes.push("No serving period given, so I priced 24 hours.");
 
   let deadlineHours = task === "inference" ? serveHours : 72;
-  const within = t.match(/(?:in|within)\s+(a|an|one|\d+)\s*(hours?|days?|weeks?)/);
+  const within = t.match(/(?:in|within|under|less than)\s+(?:(?:under|less than)\s+)?(a|an|one|\d+)\s*(hours?|days?|weeks?)/);
   const byDay = t.match(/by\s+(tomorrow|tonight|monday|tuesday|wednesday|thursday|friday|saturday|sunday)/);
   if (within) {
     const n = /^\d/.test(within[1]) ? parseInt(within[1]) : 1;
@@ -96,7 +96,7 @@ export function parseJob(text: string, now = new Date()): JobSpec {
     deadlineHours = Math.max(1, Math.round((target.getTime() - now.getTime()) / 36e5));
   } else if (task !== "inference") notes.push("No deadline given, so I allowed 72 hours.");
 
-  const bm = t.match(/(?:under|below|max(?:imum)?|budget(?: of)?|less than|up to)\s*\$?\s*([\d.,]+\s*k?)/) || t.match(/\$\s*([\d.,]+\s*k?)/);
+  const bm = t.match(/(?:under|below|max(?:imum)?|budget(?: of)?|less than|up to)\s*\$?\s*([\d.,]+\s*k?)(?![.,]?\d|k\b|\s*[km]?\s*(?:hours?|hrs?|minutes?|days?|weeks?|months?|samples|examples|rows|pairs|images|documents|docs|tokens|epochs?|gpus?|b\b|-?bit))/) || t.match(/\$\s*([\d.,]+\s*k?)/);
   const budget = bm ? num(bm[1]) : null;
 
   return { task, paramsB, quantBits, samples, tokensPerSample, epochs, trainTokensB, serveHours, deadlineHours, budget, notes };

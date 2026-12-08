@@ -1,0 +1,28 @@
+name: Listed prices reminder
+
+on:
+  schedule:
+    - cron: "0 9 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Open an issue if a listed price is over 30 days old
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          limit=$(date -u -d '30 days ago' +%F)
+          stale=$(sed -n '/listedChecked: Record/,/^};/p' lib/data.ts | awk -v limit="$limit" -F'[:"]' '/: "[0-9]/ { gsub(/ /, "", $1); if ($3 < limit) print "- " $1 ", last checked " $3 }')
+          [ -z "$stale" ] && exit 0
+          title="Re-check listed GPU prices"
+          [ -n "$(gh issue list --state open --search "$title in:title" --json number --jq '.[].number')" ] && exit 0
+          gh issue create --title "$title" --body "Compare these with each provider's pricing page, then update the prices and dates in lib/data.ts:
+
+          $stale"

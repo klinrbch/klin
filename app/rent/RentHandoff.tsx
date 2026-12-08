@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { gpuById, providerById, type Offer } from "@/lib/data";
+import { checkedLabel, gpuById, providerById, type Offer } from "@/lib/data";
 import { runCost, rate, usd } from "@/lib/cost";
 
 export function RentHandoff({ offer, replaced, nodes, hours }: { offer: Offer; replaced: boolean; nodes: number; hours: number }) {
@@ -11,7 +11,7 @@ export function RentHandoff({ offer, replaced, nodes, hours }: { offer: Offer; r
 // KLIN never takes payment. This page tells the user exactly what to pick,
 // then sends them to the provider's own site to rent and pay there.
 function Handoff({ offer, replaced, n0, h0 }: { offer: Offer; replaced: boolean; n0: number; h0: number }) {
-  const maxNodes = offer.available ?? 16;
+  const maxNodes = Math.max(1, offer.available ?? 16);
   const [nodes, setNodes] = useState(Math.min(Math.max(1, n0), maxNodes));
   const [hours, setHours] = useState(Math.max(1, h0));
   const [copied, setCopied] = useState(false);
@@ -28,7 +28,7 @@ function Handoff({ offer, replaced, n0, h0 }: { offer: Offer; replaced: boolean;
   }
 
   return (
-    <div className="split" style={{ gridTemplateColumns: "1.2fr 1fr" }}>
+    <div className="split rent">
       <div className="stack" style={{ ["--gap" as string]: "22px" }}>
         <h1 style={{ fontSize: "clamp(2rem, 4vw, 3rem)" }}>Rent {gpus}x {g.name} on {p.name}</h1>
         <p className="lede">You rent and pay on {p.name}&apos;s own site. KLIN never handles your money and takes no fee.</p>
@@ -64,7 +64,7 @@ function Handoff({ offer, replaced, n0, h0 }: { offer: Offer; replaced: boolean;
         </dl>
         <a className="btn" href={p.deployUrl} target="_blank" rel="noreferrer">Continue to {p.name}</a>
         <p className="small muted">Opens {p.name} in a new tab. The final price is whatever {p.name} shows at checkout. KLIN&apos;s prices are estimates.</p>
-        <p className="small muted">{offer.priceType === "Live" ? `Live price, checked ${new Date(offer.checkedAt).toUTCString().slice(17, 22)} UTC.` : `Listed price from ${p.name}'s pricing page.`}</p>
+        <p className="small muted">{offer.priceType === "Live" ? `Live price, checked ${new Date(offer.checkedAt).toUTCString().slice(17, 22)} UTC.` : `Listed price from ${p.name}'s pricing page, checked ${checkedLabel(p.id)}.`}</p>
         <p className="small muted">After your run, <Link href={`/providers#report-${p.id}`}>report how it went</Link>. It keeps the provider scores honest.</p>
       </aside>
     </div>

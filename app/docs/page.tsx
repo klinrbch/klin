@@ -32,7 +32,7 @@ export default function DocsPage() {
         <pre><code>{`GET /api/v1/providers`}</code></pre>
 
         <h2 style={{ paddingTop: 24 }}>GPU ids</h2>
-        <p><code>b200</code>, <code>h200</code>, <code>h100</code>, <code>mi300x</code>, <code>a100</code>, <code>l40s</code>, <code>a6000</code>, <code>rtx4090</code>, <code>l4</code></p>
+        <p><code>b200</code>, <code>h200</code>, <code>h100</code>, <code>mi300x</code>, <code>rtxpro6000</code>, <code>a100</code>, <code>l40s</code>, <code>a6000</code>, <code>rtx5090</code>, <code>rtx4090</code>, <code>l4</code></p>
 
         <p className="notice" style={{ marginTop: 32 }}>Live prices refresh every 10 minutes. Each offer says whether its price is <code>Live</code> (from the provider&apos;s feed) or <code>Listed</code> (its published rate), and when it was checked.</p>
       </section>

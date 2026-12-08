@@ -32,7 +32,7 @@ export function WalletDialogProvider({ children }: { children: React.ReactNode }
       <dialog ref={ref} className="wallet-dialog" aria-labelledby="wallet-title" onClick={(e) => e.target === ref.current && ref.current?.close()}>
         <div className="stack">
           <h2 id="wallet-title" style={{ fontSize: "1.4rem" }}>Connect a wallet</h2>
-          <p className="small muted">Connect to sign in with your wallet. KLIN never asks for payment or your keys.</p>
+          <p className="small muted">Connecting only shows your wallet address here. It doesn&apos;t create an account, and you don&apos;t need it to use KLIN. KLIN never asks for payment or your keys.</p>
           <ul className="wallet-list">
             {list.map((c) => (
               <li key={c.uid}>

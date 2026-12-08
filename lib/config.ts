@@ -2,7 +2,7 @@ import { robinhoodChain } from "./chains";
 
 // Everything here is public and set through NEXT_PUBLIC_ environment variables in Vercel.
 
-// Wallet sign-in and the token both live on Robinhood Chain. KLIN never takes payments:
+// The wallet connection and the token both live on Robinhood Chain. KLIN never takes payments:
 // users rent directly from each provider.
 export const targetChain = robinhoodChain;
 

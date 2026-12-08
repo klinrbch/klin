@@ -143,26 +143,39 @@ export async function addRunReport(r: { providerId: string; gpuId: string; hours
   return true;
 }
 
-export type ProviderStats = { providerId: string; reports: number; interruptionRate: number; accuracy: number; medianStartMinutes: number | null };
+// Rates stay hidden until this many different addresses have reported, so one person can't set a provider's score.
+export const MIN_REPORTERS = 10;
+
+export type ProviderStats = { providerId: string; reports: number; reporters: number; interruptionRate: number | null; accuracy: number | null; medianStartMinutes: number | null };
 
 export async function providerStats(): Promise<Record<string, ProviderStats>> {
   if (!hasDb) return {};
   const { sql, ready } = db();
   await ready;
+  // First boil each reporter's runs down to one row, so sending many reports adds no extra weight.
   const rows = await sql`
-    select provider_id, count(*)::int as n,
-      avg(case when interrupted then 1 else 0 end)::float as ir,
-      percentile_cont(0.5) within group (order by actual / nullif(estimated, 0))::float as acc,
-      percentile_cont(0.5) within group (order by start_minutes)::float as start
-    from run_reports where created_at > now() - interval '180 days' group by provider_id`;
+    with per_reporter as (
+      select provider_id, count(*)::int as n,
+        avg(case when interrupted then 1 else 0 end) as ir,
+        percentile_cont(0.5) within group (order by actual / nullif(estimated, 0)) as acc,
+        percentile_cont(0.5) within group (order by start_minutes) as start
+      from run_reports where created_at > now() - interval '180 days' group by provider_id, ip_hash
+    )
+    select provider_id, sum(n)::int as n, count(*)::int as people,
+      avg(ir)::float as ir,
+      percentile_cont(0.5) within group (order by acc)::float as acc,
+      percentile_cont(0.5) within group (order by start)::float as start
+    from per_reporter group by provider_id`;
   const out: Record<string, ProviderStats> = {};
   for (const r of rows) {
+    const enough = Number(r.people) >= MIN_REPORTERS;
     out[r.provider_id as string] = {
       providerId: r.provider_id as string,
       reports: Number(r.n),
-      interruptionRate: Number(r.ir),
-      accuracy: Number(r.acc) || 1,
-      medianStartMinutes: r.start == null ? null : Number(r.start),
+      reporters: Number(r.people),
+      interruptionRate: enough ? Number(r.ir) : null,
+      accuracy: enough ? Number(r.acc) || 1 : null,
+      medianStartMinutes: !enough || r.start == null ? null : Number(r.start),
     };
   }
   return out;

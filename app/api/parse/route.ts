@@ -23,7 +23,7 @@ export async function POST(request: Request) {
   } catch (e) {
     const message = (e as Error).message || "unknown error";
     console.error("AI parse failed:", message);
-    // The gateway's message says why (no credits, model not on the free tier, not signed in). It holds no secrets.
-    return Response.json({ source: "rules", reason: "ai unavailable", detail: message.split("\n")[0].slice(0, 240) });
+    // The reason stays in the server logs: gateway errors name the Vercel team and billing state.
+    return Response.json({ source: "rules", reason: "ai unavailable" });
   }
 }

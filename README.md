@@ -1,8 +1,8 @@
 # KLIN
 
-KLIN plans, prices and sources GPU jobs. Describe what you want to run, your deadline and your budget, and KLIN compares offers across 8 GPU clouds and gives you three priced plans.
+KLIN plans, prices and sources GPU jobs. Describe what you want to run, your deadline and your budget, and KLIN compares offers across 7 GPU clouds and gives you three priced plans.
 
-Users plan a job, compare offers, and then rent directly from the provider (Runpod, Vast.ai, Lambda and others). KLIN never takes payment or holds money, and charges no fee. The wallet button is for signing in. Prices are live from Vast.ai, Runpod and Akash (public feeds, refreshed every 10 minutes), plus published rates from Lambda, Crusoe, Vultr and Scaleway. Price history, open calls and run reports are stored in Postgres when `DATABASE_URL` is set.
+Users plan a job, compare offers, and then rent directly from the provider (Runpod, Vast.ai, Lambda and others). KLIN never takes payment or holds money, and charges no fee. The wallet button only shows the connected address: it is not a login, and nothing on the site requires it. Prices are live from Vast.ai, Runpod and Akash (public feeds, refreshed every 10 minutes), plus published rates from Lambda, Crusoe, Vultr and Scaleway. Price history, open calls and run reports are stored in Postgres when `DATABASE_URL` is set.
 
 ## How renting works
 
@@ -33,7 +33,7 @@ Set `NEXT_PUBLIC_TOKEN_CA` at launch and redeploy. Until then, the box on the ho
 
 ## Run it on your computer
 
-You need Node.js 20.9 or newer.
+You need Node.js 22 or newer.
 
 ```bash
 npm install
@@ -65,7 +65,7 @@ The GitHub Action in `.github/workflows/ci.yml` checks types and builds on every
 
 ## Where things live
 
-- `lib/data.ts`: providers, GPU models and listed prices (update `LISTED_CHECKED` when you re-check them)
+- `lib/data.ts`: providers, GPU models and listed prices (update a provider's `listedChecked` date when you re-check it; a weekly GitHub Action opens an issue after 30 days)
 - `lib/live.ts`: live price feeds with a 10-minute cache
 - `lib/db.ts`: Postgres tables for price history, open calls and run reports (created automatically)
 - `lib/cost.ts`: the cost engine. Plain math, no AI: GPU-hours × rate, plus storage over a 730-hour month, plus download fees

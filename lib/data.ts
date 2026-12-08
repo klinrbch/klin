@@ -60,15 +60,24 @@ export const gpus: Gpu[] = [
 ];
 
 // Published on-demand prices from each provider's pricing page, per GPU-hour in USD.
-// These providers have no public price feed. Check and update LISTED_CHECKED when they change.
-export const LISTED_CHECKED = "2026-12-04";
+// These providers have no public price feed. When you re-check one against its pricing page, update its date.
+// .github/workflows/listed-prices.yml opens an issue when a date is more than 30 days old.
+export const listedChecked: Record<string, string> = {
+  lambda: "2026-12-08",
+  crusoe: "2026-12-08",
+  vultr: "2026-12-04",
+  scaleway: "2026-12-04",
+};
+export const checkedLabel = (providerId: string) =>
+  new Date(`${listedChecked[providerId]}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 export const listedPrices: { providerId: string; gpuId: string; price: number; counts: number[]; region: string; note?: string }[] = [
   { providerId: "lambda", gpuId: "b200", price: 7.69, counts: [8], region: "US" },
-  { providerId: "lambda", gpuId: "h100", price: 4.59, counts: [1, 8], region: "US" },
+  { providerId: "lambda", gpuId: "h100", price: 3.79, counts: [1], region: "US", note: "PCIe" },
+  { providerId: "lambda", gpuId: "h100", price: 4.59, counts: [8], region: "US" },
   { providerId: "lambda", gpuId: "a100", price: 3.19, counts: [8], region: "US" },
-  { providerId: "crusoe", gpuId: "b200", price: 5.4, counts: [8], region: "US" },
-  { providerId: "crusoe", gpuId: "h200", price: 4.5, counts: [8], region: "US" },
-  { providerId: "crusoe", gpuId: "h100", price: 2.3, counts: [8], region: "US" },
+  { providerId: "crusoe", gpuId: "b200", price: 8.5, counts: [8], region: "US" },
+  { providerId: "crusoe", gpuId: "h200", price: 5.4, counts: [8], region: "US" },
+  { providerId: "crusoe", gpuId: "h100", price: 4.5, counts: [8], region: "US" },
   { providerId: "vultr", gpuId: "l40s", price: 1.671, counts: [1, 8], region: "Global" },
   { providerId: "vultr", gpuId: "a100", price: 2.397, counts: [1, 8], region: "Global" },
   { providerId: "scaleway", gpuId: "l4", price: 0.92, counts: [1, 8], region: "EU-FR", note: "€0.79 converted to USD" },

@@ -1,14 +1,12 @@
 import type { Metadata } from "next";
-import { gpuById, gpus, providers } from "@/lib/data";
+import { checkedLabel, gpuById, gpus, providers } from "@/lib/data";
 import { getMarket } from "@/lib/live";
-import { hasDb, providerStats } from "@/lib/db";
+import { hasDb, MIN_REPORTERS, providerStats } from "@/lib/db";
 import { rate } from "@/lib/cost";
 import { ReportRun } from "./ReportRun";
 
 export const metadata: Metadata = { title: "Providers", description: "Which GPU clouds KLIN compares, where their prices come from, and how they score on runs people reported." };
 export const revalidate = 600;
-
-const MIN_REPORTS = 5;
 
 // Score out of 100: start at 100, lose 4 points per 1% of runs interrupted,
 // and 2 points per 1% the real bill differed from KLIN's estimate.
@@ -30,7 +28,7 @@ export default async function ProvidersPage() {
       models: [...new Set(mine.map((o) => o.gpuId))].map((id) => gpuById(id).name),
       h100: h100?.pricePerGpuHour ?? null,
       st,
-      score: st && st.reports >= MIN_REPORTS ? score(st.interruptionRate, st.accuracy) : null,
+      score: st && st.interruptionRate != null && st.accuracy != null ? score(st.interruptionRate, st.accuracy) : null,
     };
   });
 
@@ -59,22 +57,25 @@ export default async function ProvidersPage() {
                     {p.feed === "live" ? (
                       p.ok ? <span className="tag good">Live feed</span> : <span className="tag bad">Feed down</span>
                     ) : (
-                      <a className="small" href={p.pricingUrl} target="_blank" rel="noreferrer">Listed rates</a>
+                      <>
+                        <a className="small" href={p.pricingUrl} target="_blank" rel="noreferrer">Listed rates</a>
+                        <br /><span className="small muted">Checked {checkedLabel(p.id)}</span>
+                      </>
                     )}
                   </td>
                   <td className="num">{p.offers}</td>
                   <td className="num">{p.h100 != null ? rate(p.h100) : "n/a"}</td>
-                  <td className="num">{p.score != null ? <span className={`tag ${p.score >= 90 ? "good" : p.score >= 75 ? "hot" : "bad"}`}>{p.score}</span> : <span className="small muted">Needs {MIN_REPORTS} reports</span>}</td>
+                  <td className="num">{p.score != null ? <span className={`tag ${p.score >= 90 ? "good" : p.score >= 75 ? "hot" : "bad"}`}>{p.score}</span> : <span className="small muted">{p.st?.reporters ?? 0} of {MIN_REPORTERS} people</span>}</td>
                   <td className="num">{p.st?.reports ?? 0}</td>
-                  <td className="num">{p.st ? `${(p.st.interruptionRate * 100).toFixed(1)}%` : "n/a"}</td>
-                  <td className="num">{p.st ? `${p.st.accuracy >= 1 ? "+" : ""}${((p.st.accuracy - 1) * 100).toFixed(0)}%` : "n/a"}</td>
+                  <td className="num">{p.st?.interruptionRate != null ? `${(p.st.interruptionRate * 100).toFixed(1)}%` : "n/a"}</td>
+                  <td className="num">{p.st?.accuracy != null ? `${p.st.accuracy >= 1 ? "+" : ""}${((p.st.accuracy - 1) * 100).toFixed(0)}%` : "n/a"}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
         <p className="small muted">
-          How the score works: start at 100, take off 4 points for each 1% of runs interrupted, and 2 points for each 1% the real bill differed from the estimate. A score shows once a provider has {MIN_REPORTS} reports from the last 180 days.
+          How the score works: start at 100, take off 4 points for each 1% of runs interrupted, and 2 points for each 1% the real bill differed from the estimate. Scores and rates show only once {MIN_REPORTERS} different network addresses have reported on a provider in the last 180 days, and each address counts once however many reports it sends.
         </p>
       </section>
       <section className="wrap" style={{ marginTop: 48 }} id="report">
